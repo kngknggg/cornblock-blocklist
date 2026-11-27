@@ -15,7 +15,8 @@ import {
 import { checkDomains } from "./lib/dns.mjs";
 import { domainCandidates, isCovered, normalizeDomain } from "./lib/domains.mjs";
 import { encodeDomains, openList } from "./lib/format.mjs";
-import { createPolicy } from "./lib/policy.mjs";
+import { createPolicy, reviewedAdultDomains } from "./lib/policy.mjs";
+import { askFilters, decide } from "./lib/second-opinion.mjs";
 import { popularitySource, popularRankLimit, publicSuffixSource, sources } from "./lib/sources.mjs";
 
 // Builds both lists from the same rules:
@@ -23,18 +24,20 @@ import { popularitySource, popularRankLimit, publicSuffixSource, sources } from 
 //   starter  ships inside the app: permissive sources only
 //   full     what phones download: the starter's sources plus OISD and HaGeZi
 //
-// Usage: node scripts/build.mjs [--inputs dir] [--dead file] [--out dir]
+// Usage: node scripts/build.mjs [--inputs dir] [--dead file] [--previous file] [--out dir]
 //
-//   --inputs  read the sources from a folder (<id>.txt) instead of fetching
-//   --dead    a file of dead sites from an earlier check, instead of checking
-//   --out     where both lists and the report go (default: build)
+//   --inputs    read the sources from a folder (<id>.txt) instead of fetching
+//   --dead      a file of dead sites from an earlier check, instead of checking
+//   --previous  the last release's full.txt: well-known sites that would be
+//               newly blocked or unblocked get a second opinion first
+//   --out       where both lists and the report go (default: build)
 
 const here = new URL("./", import.meta.url);
 const repository = "https://github.com/kngknggg/cornblock-blocklist";
 const userAgent = "cornblock-blocklist/2.0";
 
 function parseArgs(argv) {
-  const args = { inputs: null, dead: null, out: "build" };
+  const args = { inputs: null, dead: null, previous: null, out: "build" };
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index].replace(/^--/, "");
     if (!(name in args) || argv[index + 1] === undefined) throw new Error(`Unknown argument: ${argv[index]}`);
@@ -177,6 +180,13 @@ async function main() {
     entries.push({ source, parsed, sha256: createHash("sha256").update(text).digest("hex") });
     console.log(`${source.name}: ${parsed.size.toLocaleString("en-US")}`);
   }
+  // Sites reviewed as adult stay blocked while they exist, even after every
+  // source has dropped them. Download only, like OISD and HaGeZi.
+  entries.push({
+    source: { id: "reviewed", name: "Cornblock review", tier: "full" },
+    parsed: new Set(reviewedAdultDomains),
+    sha256: createHash("sha256").update(reviewedAdultDomains.join("\n")).digest("hex"),
+  });
 
   const sets = new Map(entries.map(({ source, parsed }) => [source.id, parsed]));
   const exclusionReason = createPolicy({ sets, rank, suffixes });
@@ -194,6 +204,27 @@ async function main() {
   const dead = await findDead([...kept], args.dead);
   for (const domain of kept) if (dead.has(domain)) kept.delete(domain);
   for (const domain of always) kept.add(domain);
+
+  // Well-known sites (Tranco top 1M) that would change since the last release
+  // get a second opinion from family-safe filters before they do.
+  const secondOpinion = { asked: 0, heldBack: [], keptBlocked: [] };
+  if (args.previous) {
+    const previous = new Set(readFileSync(args.previous, "utf8").split("\n").filter(Boolean));
+    const newlyBlocked = [...kept].filter((domain) => rank.has(domain) && !always.includes(domain) && !isCovered(domain, previous));
+    const newlyUnblocked = [...previous].filter((domain) => {
+      if (!rank.has(domain) || isCovered(domain, kept) || dead.has(domain)) return false;
+      const reason = exclusionReason(domain);
+      return reason === null || reason === "popular-without-agreement";
+    });
+    const asked = [...newlyBlocked, ...newlyUnblocked];
+    if (asked.length > 20_000) throw new Error(`${asked.length} well-known sites changed; the build itself is probably wrong.`);
+    const { heldBack, keptBlocked } = decide({ newlyBlocked, newlyUnblocked, opinions: await askFilters(asked) });
+    for (const domain of heldBack) kept.delete(domain);
+    for (const domain of keptBlocked) kept.add(domain);
+    const withRank = (domains) => domains.map((domain) => `${domain} (${rank.get(domain)})`).sort();
+    Object.assign(secondOpinion, { asked: asked.length, heldBack: withRank(heldBack), keptBlocked: withRank(keptBlocked) });
+    console.log(`Second opinion on ${asked.length} sites: ${heldBack.length} held back, ${keptBlocked.length} kept blocked.`);
+  }
 
   const starterSources = entries.filter(({ source }) => source.tier === "starter").map(({ parsed }) => parsed);
   const inStarter = (domain) => starterSources.some((domains) => domains.has(domain));
@@ -243,6 +274,7 @@ async function main() {
     starter: { domains: starter.length, bytes: starterBytes.length, sha256: starterSha },
     full: { domains: full.length, bytes: fullBytes.length, sha256: createHash("sha256").update(fullBytes).digest("hex") },
     popularBlocked: popularBlocked.length,
+    secondOpinion,
   };
   writeFileSync(join(args.out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(args.out, "excluded.json"), JSON.stringify(excluded));

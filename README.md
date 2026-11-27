@@ -31,6 +31,11 @@ header. `scripts/lib/format.mjs` describes the bytes.
 - drops sites that no longer exist, asked of two encrypted DNS resolvers
 - drops a site when its parent domain is already listed
 
+Well-known sites (the Tranco top 1M) that would be newly blocked or unblocked
+since the last release first get a second opinion from three family-safe DNS
+filters (Cloudflare, CleanBrowsing and OpenDNS): a new block none of them agrees
+with is held back, and a site two of them call adult stays blocked.
+
 `scripts/publish.mjs` then refuses to publish when the list changed by more
 than 15% since the last release, or when it newly blocks one of the 10,000
 most visited sites before someone has looked.

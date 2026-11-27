@@ -51,6 +51,9 @@ const reviewed = JSON.parse(readFileSync(reviewedPath, "utf8"));
 const reviewedAdult = new Set(Object.keys(reviewed.block));
 const reviewedNotAdult = new Set(reviewed.allow);
 
+/** Sites reviewed as adult: blocked while they exist, even once no source lists them. */
+export const reviewedAdultDomains = [...reviewedAdult];
+
 /**
  * Decides every site the same way whichever list it came from. `sets` maps a
  * source id to its sites, `rank` a site to its place in Tranco, `suffixes` is

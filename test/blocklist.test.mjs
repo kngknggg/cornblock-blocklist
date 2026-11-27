@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { domainCandidates, isCovered, normalizeDomain, suppressionReason } from "../scripts/lib/domains.mjs";
 import { encodeDomains, hashDomain, openList } from "../scripts/lib/format.mjs";
 import { createPolicy } from "../scripts/lib/policy.mjs";
+import { decide, parseAnswer } from "../scripts/lib/second-opinion.mjs";
 
 describe("the packed site list", () => {
   const domains = ["pornhub.com", "xvideos.com", "a.example.net", "18comic.cc"];
@@ -112,5 +113,33 @@ describe("who gets blocked", () => {
 
   it("drops the blogs of a host that banned porn", () => {
     assert.equal(policy("pornblog.tumblr.com"), "retired-platform");
+  });
+});
+
+describe("the second opinion on well-known sites", () => {
+  const opinions = new Map([
+    ["notadult.com", { alive: true, answered: 3, votes: 0 }],
+    ["oneflag.com", { alive: true, answered: 3, votes: 1 }],
+    ["noanswer.com", { alive: true, answered: 2, votes: 0 }],
+    ["adult.com", { alive: true, answered: 3, votes: 3 }],
+    ["gone.com", { alive: false, answered: 3, votes: 2 }],
+  ]);
+
+  it("holds back a new block no filter agrees with, and only when all three answered", () => {
+    const { heldBack } = decide({ newlyBlocked: ["notadult.com", "oneflag.com", "noanswer.com"], newlyUnblocked: [], opinions });
+    assert.deepEqual(heldBack, ["notadult.com"]);
+  });
+
+  it("keeps blocking a live site two filters call adult", () => {
+    const { keptBlocked } = decide({ newlyBlocked: [], newlyUnblocked: ["adult.com", "oneflag.com", "gone.com"], opinions });
+    assert.deepEqual(keptBlocked, ["adult.com"]);
+  });
+
+  it("reads the addresses in a DNS answer", () => {
+    const answer = Buffer.from(
+      "000081800001000100000000076578616d706c6503636f6d0000010001c00c000100010000012c00040a000001",
+      "hex",
+    );
+    assert.deepEqual(parseAnswer(answer), { rcode: 0, addresses: ["10.0.0.1"] });
   });
 });
