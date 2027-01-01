@@ -48,7 +48,10 @@ const neverBlock = new Set(mainstreamNeverBlockDomains);
 
 const reviewedPath = new URL("../data/popular-reviewed.json", import.meta.url);
 const reviewed = JSON.parse(readFileSync(reviewedPath, "utf8"));
-const reviewedAdult = new Set(Object.keys(reviewed.block));
+const additions = readFileSync(new URL("../data/cornblock-additions.txt", import.meta.url), "utf8")
+  .split("\n")
+  .filter((line) => line && !line.startsWith("#"));
+const reviewedAdult = new Set([...Object.keys(reviewed.block), ...additions]);
 const reviewedNotAdult = new Set(reviewed.allow);
 
 /** Sites reviewed as adult: blocked while they exist, even once no source lists them. */

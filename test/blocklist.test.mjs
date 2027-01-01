@@ -91,6 +91,11 @@ describe("who gets blocked", () => {
     assert.equal(policy("xhcdn.com"), null);
   });
 
+  it("keeps our own additions, and leaves a reviewed bookshop alone", () => {
+    assert.equal(policy("xhzone.life"), null);
+    assert.equal(policy("czbooks.net"), "reviewed-not-adult");
+  });
+
   it("never blocks an ending others register under, except adult-only ones", () => {
     assert.equal(policy("sa.com"), "shared-ending");
     assert.equal(policy("shop.sa.com"), null);

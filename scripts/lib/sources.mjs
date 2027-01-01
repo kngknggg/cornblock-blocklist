@@ -34,6 +34,14 @@ export const sources = [
     license:
       "Block List Project (Unlicense), ShadowWhisperer (Unlicense), StevenBlack (MIT, CC BY 4.0), hostsVN (MIT), v2fly (MIT), 4skinSkywalker Anti-Porn-HOSTS-File (MIT), PornAway (MIT)",
   },
+  {
+    id: "additions",
+    name: "Cornblock additions",
+    tier: "starter",
+    file: "data/cornblock-additions.txt",
+    homepage: "https://github.com/kngknggg/cornblock-blocklist",
+    license: "Cornblock's own",
+  },
   ...stevenBlack,
   {
     id: "shadowwhisperer",

@@ -53,7 +53,10 @@ async function fetchBytes(url, name) {
 }
 
 async function readInput(source, inputs) {
-  if (source.file) return gunzipSync(readFileSync(new URL(source.file, here))).toString("utf8");
+  if (source.file) {
+    const bytes = readFileSync(new URL(source.file, here));
+    return (source.file.endsWith(".gz") ? gunzipSync(bytes) : bytes).toString("utf8");
+  }
   if (inputs) return readFileSync(join(inputs, `${source.id}.txt`), "utf8");
   const text = (await fetchBytes(source.url, source.name)).toString("utf8");
   return source.format === "v2fly" ? expandV2fly(source, text) : text;

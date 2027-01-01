@@ -24,7 +24,8 @@ header. `scripts/lib/format.mjs` describes the bytes.
 `scripts/build.mjs` merges the sources below and then:
 
 - blocks a very popular site only when OISD and HaGeZi both list it, or after
-  a review by hand (`scripts/data/popular-reviewed.json`)
+  a review by hand (`scripts/data/popular-reviewed.json`,
+  `scripts/data/cornblock-additions.txt`)
 - never blocks a domain ending that anyone can register under, like `co.uk`
 - never blocks a list of mainstream sites, or anything under them
   (`scripts/safety-fixtures.mjs`)
@@ -54,6 +55,7 @@ Sites are checked on the phone. No browsing history leaves it.
 | Source | Licence | In |
 | --- | --- | --- |
 | [Cornblock base list](https://github.com/blocklistproject/Lists), frozen from Block List Project, ShadowWhisperer, StevenBlack, hostsVN, v2fly, 4skinSkywalker and PornAway | Unlicense, MIT, CC BY 4.0 | both |
+| [Cornblock additions](scripts/data/cornblock-additions.txt), sites we found ourselves | Cornblock's own | both |
 | [StevenBlack hosts](https://github.com/StevenBlack/hosts), porn extensions | MIT, CC BY 4.0 | both |
 | [ShadowWhisperer Adult](https://github.com/ShadowWhisperer/BlockLists) | Unlicense | both |
 | [v2fly category-porn](https://github.com/v2fly/domain-list-community) | MIT | both |
